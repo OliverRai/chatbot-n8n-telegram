@@ -1,0 +1,340 @@
+{
+  "name": "chatbot-rai-pos",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "id": "dfcd9777-4aea-4e0c-9967-c39edcffa2c2",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1216,
+        96
+      ],
+      "webhookId": "01019b19-6cd7-4fa2-8850-de55d6c12259",
+      "credentials": {
+        "telegramApi": {
+          "id": "e5yvoPi2MBn7bTj1",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://api.openweathermap.org/data/2.5/weather",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openWeatherMapApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $json.queue }}"
+            },
+            {
+              "name": "units",
+              "value": "metric"
+            },
+            {
+              "name": "lang",
+              "value": "pt_br"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f8ba600b-46a3-4063-9c61-dcc42735d09b",
+      "name": "OpenWeather - Current Weather",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        16,
+        96
+      ],
+      "alwaysOutputData": false,
+      "retryOnFail": false,
+      "notesInFlow": true,
+      "executeOnce": false,
+      "credentials": {
+        "openWeatherMapApi": {
+          "id": "CogXCGas7PmFa72d",
+          "name": "OpenWeatherMap account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "chatId": "={{$node[\"Telegram Trigger\"].json.message.chat.id}}",
+        "text": "={{$json.reply}}",
+        "additionalFields": {}
+      },
+      "id": "38795d3d-2bb5-4c39-8b24-ee5946d29a4a",
+      "name": "Telegram - Success",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        1152,
+        48
+      ],
+      "webhookId": "1b17666b-f1b8-4cb8-8a06-ff477431a8fb",
+      "credentials": {
+        "telegramApi": {
+          "id": "e5yvoPi2MBn7bTj1",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{$node[\"Telegram Trigger\"].json.message.chat.id}}",
+        "text": "❌ Cidade não encontrada. Use o formato Cidade,UF (ex.: São Paulo,SP).",
+        "additionalFields": {}
+      },
+      "id": "034f84b7-a369-4af9-a4c8-de4b6b2e1f8c",
+      "name": "Telegram - Error (not found)",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        1152,
+        240
+      ],
+      "webhookId": "4ab033b0-43ba-400e-8e4e-0dd0f701502e",
+      "credentials": {
+        "telegramApi": {
+          "id": "e5yvoPi2MBn7bTj1",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $json.body ?? $json;\n\nconst cityName = body.name;\nlet temp = body.main.temp;\nconst weather = (body.weather || [])[0] || {};\n\nconst description = weather.description;\nconst main = (weather.main || \"\").toLowerCase();\n\nif (typeof temp === 'number' && temp > 80) {\n  temp = temp - 273.15;\n}\n\nlet icon = \"🌤️\";\nif (main.includes(\"rain\") || (description || \"\").includes(\"chuva\")) icon = \"🌧️\";\nelse if (main.includes(\"cloud\")) icon = \"☁️\";\nelse if (main.includes(\"clear\")) icon = \"☀️\";\nelse if (main.includes(\"storm\") || (description || \"\").includes(\"trovo\")) icon = \"⛈️\";\n\nconst roundedTempC = Math.round(temp);\n\nconst reply = description\n  ? `${icon} Agora em ${cityName}: ${roundedTempC}°C (${description}).`\n  : `${icon} A temperatura em ${cityName} é de ${roundedTempC}°C.`;\n\nreturn [{ json: { reply } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        816,
+        64
+      ],
+      "id": "1ebfc389-cd69-42b2-8f9f-9ef9fa151db7",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [\n  {\n    json: {\n      reply: \"❌ Cidade não encontrada. Use o formato Cidade,UF\"\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        512,
+        320
+      ],
+      "id": "f2181696-b0bf-4d03-880a-ea77f65e59de",
+      "name": "Code in JavaScript3"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "45520b70-00f3-4477-91dd-c389a4359d41",
+              "leftValue": "={{ $json.error.name }}",
+              "rightValue": "Error",
+              "operator": {
+                "type": "string",
+                "operation": "notContains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        304,
+        96
+      ],
+      "id": "496898f5-f4f0-496d-88bd-de06deded415",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "chatId": "={{$node[\"Telegram Trigger\"].json.message.chat.id}}",
+        "text": "❌ Cidade não encontrada. Use o formato Cidade,UF (ex.: São Paulo,SP).",
+        "additionalFields": {}
+      },
+      "id": "90c6fb7b-1aff-4ed7-ada4-b956b1a61648",
+      "name": "Telegram - Error (format)",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        240,
+        304
+      ],
+      "webhookId": "b8a6d3e1-33d3-419b-a386-fdf110fba10a",
+      "credentials": {
+        "telegramApi": {
+          "id": "e5yvoPi2MBn7bTj1",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const text = ($json.message?.text || '').toString();\n\nlet normalized = text\n  .trim()\n  .replace(/\\s+/g, ' ')\n  .toLowerCase()\n  .normalize('NFD')\n  .replace(/\\p{Diacritic}/gu, '');\n\nnormalized = normalized.replace(/^trata\\s+/, '');\n\nlet city = '';\nlet uf = '';\n\nif (normalized.includes(',')) {\n  const parts = normalized.split(',').map(p => p.trim()).filter(Boolean);\n  city = parts[0] || '';\n  uf = (parts[1] || '').replace(/\\s+/g, '').toUpperCase();\n} else {\n  const parts = normalized.split(' ').filter(Boolean);\n  const last = parts[parts.length - 1];\n\n  if (parts.length >= 2 && /^[a-z]{2}$/i.test(last)) {\n    uf = last.toUpperCase();\n    city = parts.slice(0, -1).join(' ');\n  }\n}\n\nconst parsedOk = Boolean(city) && /^[A-Z]{2}$/.test(uf);\nconst queue = parsedOk ? `${city},${uf},BR` : '';\n\nreturn [\n  {\n    json: {\n      rawInput: text,\n      normalizedInput: normalized,\n      city,\n      uf,\n      parsedOk,\n      queue\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -896,
+        96
+      ],
+      "id": "d94029d0-bfe1-4470-bc35-8de5b9b8b955",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "15537971-0821-49eb-811d-82c14b6e615e",
+              "name": "queue",
+              "value": "={{ $json.queue }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -464,
+        96
+      ],
+      "id": "69878ee1-1329-4068-8ae6-71692a3eada5",
+      "name": "Edit Fields"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "OpenWeather - Current Weather": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram - Error (format)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Telegram - Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript3": {
+      "main": [
+        [
+          {
+            "node": "Telegram - Error (not found)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code in JavaScript3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "OpenWeather - Current Weather",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "e25b5c63-5d2e-4c5d-92a6-069af2fe54c4",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "a75118db1fdb3b76712dc59bdf15cf74e15e7e516b1ba652c63c1ad339e3266f"
+  },
+  "id": "00fNZB0OAYI37OeJ",
+  "tags": []
+}
